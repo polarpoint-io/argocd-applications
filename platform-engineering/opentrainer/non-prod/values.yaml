@@ -42,6 +42,12 @@ web:
   # Not the image's default 80 - see kubernetes/deployment.yaml's comment on
   # net.ipv4.ip_unprivileged_port_start.
   nginxPort: 8080
+  # Empty by default: unset, nginx falls back to the image's own RESOLVER (127.0.0.11, Docker's
+  # embedded DNS), which only exists when this image runs under Docker/compose. On Kubernetes
+  # this has to be the cluster's own CoreDNS/kube-dns Service ClusterIP (`kubectl -n kube-system
+  # get svc -l k8s-app=kube-dns` or, on RKE2, `get svc rke2-coredns-rke2-coredns`) - set per
+  # environment below, same as RP_ID/ORIGIN, since every cluster has its own.
+  resolver: ""
   resources:
     requests:
       memory: 32Mi

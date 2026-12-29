@@ -39,6 +39,16 @@ spec:
               value: {{ printf "%s-api" (include "opentrainer.fullname" .) | quote }}
             - name: PORT
               value: "3000"
+            {{- with .Values.web.resolver }}
+            # Required now that BACKEND is a DNS name rather than 127.0.0.1 (pre-split): nginx's
+            # variable-based proxy_pass re-resolves BACKEND on every request, and needs an explicit
+            # resolver to do that - the image's own default (127.0.0.11, Docker's embedded DNS)
+            # doesn't exist in a Kubernetes pod, so every /api call 502'd until this was set. No
+            # single default works across clusters (each has its own CoreDNS/kube-dns ClusterIP),
+            # so this is left unset here and provided per-environment, the same as RP_ID/ORIGIN.
+            - name: RESOLVER
+              value: {{ . | quote }}
+            {{- end }}
           ports:
             - containerPort: {{ .Values.web.nginxPort }}
               name: web
