@@ -5,6 +5,13 @@
 # Function install first (1), the ExternalSecret that holds the AWS key lands
 # next (2), and the ProviderConfig that references that secret comes last (3).
 # Out of order the ProviderConfig points at a secret that does not exist yet.
+#
+# This Application has no targetCluster override, so it deploys to the hub
+# (global.defaultCluster: kubernetes.default.svc in argocd-app-of-apps) - wherever
+# ArgoCD's own controller runs. That matters for anything that wants to use the
+# Route53 Record MR below: it only exists here, on the hub, never on a worker
+# cluster (tooling: 192.168.11.80, multitenant: 192.168.11.63, ...) unless
+# Crossplane + this provider are separately installed there too.
 externalSecrets:
   - secretName: aws-credentials
     namespace: iac
@@ -42,10 +49,10 @@ customResources:
   # shared ProviderConfig CRD, not any service resources - each AWS service
   # (route53, ec2, s3, ...) ships its CRDs in its own package that depends on
   # the family provider. Needed for the route53.aws.upbound.io/v1beta1 Record
-  # MRs declared alongside agenthive's certificates/tlsProxies in argocd-core.
-  # Version pinned to match the family provider above; Upbound's own package
-  # manager may resolve a newer provider-family-aws as a transitive dependency
-  # of this package - that's expected and documented as safe to ignore.
+  # MRs below. Version pinned to match the family provider above; Upbound's
+  # own package manager may resolve a newer provider-family-aws as a
+  # transitive dependency of this package - that's expected and documented as
+  # safe to ignore.
   - apiVersion: pkg.crossplane.io/v1
     kind: Provider
     metadata:
@@ -64,3 +71,67 @@ customResources:
       credentials:
         source: Secret
         secretRef: {namespace: iac, name: aws-credentials, key: credentials}
+
+  # DNS records for workloads on OTHER clusters (agenthive on multitenant,
+  # opentrainer on tooling). These live here rather than inside each app's own
+  # Application for one reason: a Route53 Record is just an AWS API call via
+  # this Provider/ProviderConfig, and those only exist on THIS (hub) cluster -
+  # an app's own Application deploys to its own worker cluster, where the
+  # Record CRD was never installed and never will be. Both of these sat broken
+  # ("no matches for kind Record") in their original homes for exactly that
+  # reason before being moved here on 2026-12-29; moving fixes the root cause,
+  # a sync-wave in the wrong Application never could have.
+  #
+  # Wave "4": strictly after the ProviderConfig above (wave "3") it references,
+  # same reasoning as that wave's own comment - out of order this points at
+  # resources that don't exist yet.
+  - apiVersion: route53.aws.upbound.io/v1beta1
+    kind: Record
+    metadata:
+      name: agenthive-hive-polarpoint-io
+      annotations: {argocd.argoproj.io/sync-wave: "4"}
+    spec:
+      forProvider:
+        zoneId: ZND0T184EWHJG
+        region: eu-west-1
+        name: hive.polarpoint.io
+        type: A
+        ttl: 300
+        records:
+          - "100.95.235.85"
+      providerConfigRef:
+        name: default
+  - apiVersion: route53.aws.upbound.io/v1beta1
+    kind: Record
+    metadata:
+      name: agenthive-hive-ui-polarpoint-io
+      annotations: {argocd.argoproj.io/sync-wave: "4"}
+    spec:
+      forProvider:
+        zoneId: ZND0T184EWHJG
+        region: eu-west-1
+        name: hive-ui.polarpoint.io
+        type: A
+        ttl: 300
+        records:
+          - "100.126.224.114"
+      providerConfigRef:
+        name: default
+  # From the `opentrainer` machine's Tailscale address, per the admin console
+  # (https://console.tailscale.com/admin/machines) - 100.91.121.125.
+  - apiVersion: route53.aws.upbound.io/v1beta1
+    kind: Record
+    metadata:
+      name: opentrainer-trainer-polarpoint-io
+      annotations: {argocd.argoproj.io/sync-wave: "4"}
+    spec:
+      forProvider:
+        zoneId: ZND0T184EWHJG
+        region: eu-west-1
+        name: trainer.polarpoint.io
+        type: A
+        ttl: 300
+        records:
+          - "100.91.121.125"
+      providerConfigRef:
+        name: default
