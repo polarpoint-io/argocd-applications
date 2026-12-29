@@ -2,7 +2,7 @@ apiVersion: v2
 name: opentrainer
 description: openGym / PolarPoint OpenTrainer self-hosted gym & body-weight tracker PWA
 type: application
-version: 0.4.0
+version: 0.4.1
 appVersion: "1.4.0"
 sources:
   - https://github.com/bainss/opentrainer

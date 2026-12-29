@@ -34,9 +34,14 @@ spec:
             - name: NGINX_PORT
               value: {{ .Values.web.nginxPort | quote }}
             # web and api are separate Deployments/Services now - nginx reaches the api Service
-            # by its in-cluster DNS name rather than localhost.
+            # by its in-cluster DNS name rather than localhost. The full svc.cluster.local FQDN,
+            # not just the bare Service name: nginx's own `resolver` directive sends exactly the
+            # name it's given straight to the configured DNS server - unlike glibc's resolver, it
+            # does not apply the pod's /etc/resolv.conf search-domain expansion, so a bare
+            # "opentrainer-api" got back NXDOMAIN ("Host not found") even with RESOLVER correctly
+            # set to the cluster's own CoreDNS.
             - name: BACKEND
-              value: {{ printf "%s-api" (include "opentrainer.fullname" .) | quote }}
+              value: {{ printf "%s-api.%s.svc.cluster.local" (include "opentrainer.fullname" .) .Release.Namespace | quote }}
             - name: PORT
               value: "3000"
             {{- with .Values.web.resolver }}
