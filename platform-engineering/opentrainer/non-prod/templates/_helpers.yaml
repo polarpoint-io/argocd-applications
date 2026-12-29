@@ -15,3 +15,19 @@ app: {{ include "opentrainer.fullname" . }}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
+
+{{/*
+api and web run as separate Deployments/Services now (split so an api crash can't drop the web
+pod out of its Service too - Kubernetes only adds a pod to a Service's Endpoints once every
+container in it is ready). Each needs its own selector so one Deployment never matches the
+other's pods. Call with a dict: include "opentrainer.componentLabels" (dict "component" "api" "context" $)
+*/}}
+{{- define "opentrainer.componentSelectorLabels" -}}
+app: {{ include "opentrainer.fullname" .context }}
+app.kubernetes.io/component: {{ .component }}
+{{- end }}
+
+{{- define "opentrainer.componentLabels" -}}
+{{ include "opentrainer.labels" .context }}
+app.kubernetes.io/component: {{ .component }}
+{{- end }}

@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentrainer.fullname" . }}-api
+  labels:
+    {{- include "opentrainer.componentLabels" (dict "component" "api" "context" $) | nindent 4 }}
+spec:
+  # The API's data is files on a ReadWriteOnce volume; two API processes must never write them
+  # at once. Always 1 replica - not configurable, unlike web below.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "opentrainer.componentSelectorLabels" (dict "component" "api" "context" $) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentrainer.componentLabels" (dict "component" "api" "context" $) | nindent 8 }}
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          env:
+            {{- range $key, $value := .Values.api.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          ports:
+            - containerPort: 3000
+              name: http
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 30
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "opentrainer.fullname" . }}-data

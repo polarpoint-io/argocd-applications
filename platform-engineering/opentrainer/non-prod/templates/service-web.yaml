@@ -3,7 +3,7 @@ kind: Service
 metadata:
   name: {{ include "opentrainer.fullname" . }}
   labels:
-    {{- include "opentrainer.labels" . | nindent 4 }}
+    {{- include "opentrainer.componentLabels" (dict "component" "web" "context" $) | nindent 4 }}
 spec:
   type: ClusterIP
   ports:
@@ -12,4 +12,4 @@ spec:
       protocol: TCP
       targetPort: web
   selector:
-    app: {{ include "opentrainer.fullname" . }}
+    {{- include "opentrainer.componentSelectorLabels" (dict "component" "web" "context" $) | nindent 4 }}

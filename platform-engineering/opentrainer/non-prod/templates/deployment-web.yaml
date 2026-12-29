@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opentrainer.fullname" . }}-web
+  labels:
+    {{- include "opentrainer.componentLabels" (dict "component" "web" "context" $) | nindent 4 }}
+spec:
+  # nginx keeps no state of its own, so unlike api it's free to run >1 replica with a normal
+  # rolling update. Splitting it out of api's old shared pod is what makes that safe: Kubernetes
+  # only adds a pod's addresses to a Service's Endpoints once every container in that pod passes
+  # readiness, so when web and api shared one pod, an api crash dropped the otherwise-healthy
+  # web/nginx container out of the Service too - meaning a brand-new visitor got no response at
+  # all, not just a failed /api call. Now web keeps serving the app shell even while api is down;
+  # only /api calls fail (502'd by nginx itself, which resolves BACKEND per-request rather than
+  # pinning it at container start, so a missing api Service doesn't take nginx down either).
+  replicas: {{ .Values.web.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "opentrainer.componentSelectorLabels" (dict "component" "web" "context" $) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "opentrainer.componentLabels" (dict "component" "web" "context" $) | nindent 8 }}
+    spec:
+      containers:
+        - name: web
+          image: "{{ .Values.web.image.repository }}:{{ .Values.web.image.tag }}"
+          imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+          env:
+            - name: NGINX_PORT
+              value: {{ .Values.web.nginxPort | quote }}
+            # web and api are separate Deployments/Services now - nginx reaches the api Service
+            # by its in-cluster DNS name rather than localhost.
+            - name: BACKEND
+              value: {{ printf "%s-api" (include "opentrainer.fullname" .) | quote }}
+            - name: PORT
+              value: "3000"
+          ports:
+            - containerPort: {{ .Values.web.nginxPort }}
+              name: web
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /
+              port: web
+          livenessProbe:
+            httpGet:
+              path: /
+              port: web
+            initialDelaySeconds: 30
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}

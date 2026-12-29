@@ -1,10 +1,9 @@
 # Mirrors kubernetes/deployment.yaml in the opentrainer repo itself (that file is the
 # generic self-hosting path for anyone running `kubectl apply -k kubernetes/`; this chart
-# is the polarpoint-specific GitOps version of the same two-container pod).
+# is the polarpoint-specific GitOps version of the same app, now split into separate
+# api/web Deployments and Services - see deployment-api.yaml / deployment-web.yaml for why).
 
 fullnameOverride: opentrainer
-
-replicaCount: 1
 
 api:
   image:
@@ -31,6 +30,9 @@ web:
     repository: ghcr.io/bainss/opentrainer-web
     tag: edge
     pullPolicy: IfNotPresent
+  # Stateless (no volume, no single-writer constraint like api) - safe to run more than one, and
+  # a normal rolling update applies. 2 so a single pod or node going down doesn't drop the site.
+  replicaCount: 2
   # Not the image's default 80 - see kubernetes/deployment.yaml's comment on
   # net.ipv4.ip_unprivileged_port_start.
   nginxPort: 8080
