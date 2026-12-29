@@ -117,8 +117,14 @@ customResources:
           - "100.126.224.114"
       providerConfigRef:
         name: default
-  # From the `opentrainer` machine's Tailscale address, per the admin console
-  # (https://console.tailscale.com/admin/machines) - 100.91.121.125.
+  # 2026-12-29: renaming the opentrainer tlsProxy's Service (argocd-core, fixing
+  # its collision with the app's own "opentrainer" Service) retired the old
+  # Tailscale device and the operator provisioned a new one. Tailscale device
+  # identity is tied to the Service object itself, not just its
+  # tailscale.com/hostname annotation, so renaming the Service couldn't carry
+  # the old device/IP over - "opentrainer" (100.91.121.125, now orphaned, no
+  # backing pod) became "opentrainer-1" (100.84.214.55) since the old name was
+  # still taken. Per the admin console (https://console.tailscale.com/admin/machines).
   - apiVersion: route53.aws.upbound.io/v1beta1
     kind: Record
     metadata:
@@ -132,6 +138,6 @@ customResources:
         type: A
         ttl: 300
         records:
-          - "100.91.121.125"
+          - "100.84.214.55"
       providerConfigRef:
         name: default
