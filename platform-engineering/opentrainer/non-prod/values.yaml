@@ -5,6 +5,12 @@
 
 fullnameOverride: opentrainer
 
+# Empty by default (anonymous pulls). The polarpoint deployment overrides this to
+# [{name: opentrainer-ghcr-pull}] - see argocd-core/non-prod-aoa-values.yaml's
+# externalSecrets for why: ghcr.io/bainss/opentrainer-{api,web}:edge are private
+# packages now, so both Deployments need a pull secret.
+imagePullSecrets: []
+
 api:
   image:
     repository: ghcr.io/bainss/opentrainer-api
